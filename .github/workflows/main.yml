@@ -3,6 +3,8 @@ name: Build Level Baby
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, master]
 
 jobs:
   build:
@@ -12,10 +14,10 @@ jobs:
       - name: Baixar repositório
         uses: actions/checkout@v4
 
-      - name: Extrair projeto
+      - name: Extrair projeto ZIP
         run: |
           unzip -o .github/workflows/level-baby-android.zip -d extracted
-          echo "PROJECT_DIR=extracted/level-baby-native" >> $GITHUB_ENV
+          test -f extracted/level-baby-native/app/build.gradle.kts
 
       - name: Configurar Java
         uses: actions/setup-java@v4
@@ -23,25 +25,21 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Localizar Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f
-
-      - name: Instalar componentes Android
+      - name: Instalar Android SDK
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Instalar Gradle
+      - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
 
       - name: Compilar APK
         run: |
-          gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
+          gradle -p extracted/level-baby-native assembleDebug --no-daemon
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4

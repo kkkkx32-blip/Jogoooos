@@ -1,30 +1,49 @@
+
 name: Build Level Baby
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main, master]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Baixar projeto
+      - name: Baixar repositório
         uses: actions/checkout@v4
+
+      - name: Extrair projeto ZIP
+        run: |
+          unzip -o .github/workflows/level-baby-android.zip -d extracted
+          echo "PROJECT_DIR=extracted/level-baby-native" >> $GITHUB_ENV
 
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+
+      - name: Instalar SDK 36
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Compilar APK
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: |
+          gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
 
-      - name: Salvar APK
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
           name: LevelBaby
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: extracted/level-baby-native/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
